@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PİLGO Akıllı Pil Toplama Sistemi</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+tailwind.config = { theme: { extend: { fontFamily: { orb: ['Orbitron','sans-serif'], inter: ['Inter','sans-serif'] },
+  colors: { em: { 400:'#34d399', 500:'#10b981', 600:'#059669' }, ink: { 900:'#090d0e', 800:'#0f1517', 700:'#151d20', 600:'#1c262a', 500:'#26343a' } } } } }
+</script>
+<style>
+  html,body{background:#090d0e;color:#d1fae5;font-family:'Inter',sans-serif}
+  body{background-image:linear-gradient(rgba(16,185,129,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(16,185,129,.045) 1px,transparent 1px);background-size:34px 34px;min-height:100vh}
+  body::before{content:"";position:fixed;inset:0;background:radial-gradient(900px 400px at 15% -10%,rgba(16,185,129,.18),transparent 60%),radial-gradient(700px 400px at 95% 10%,rgba(52,211,153,.08),transparent 60%);pointer-events:none;z-index:0}
+  #app{position:relative;z-index:1}
+  .card{background:linear-gradient(180deg,rgba(21,29,32,.92),rgba(15,21,23,.92));border:1px solid rgba(16,185,129,.18);border-radius:1rem;padding:1.1rem;box-shadow:0 0 0 1px rgba(0,0,0,.4),0 10px 30px -12px rgba(0,0,0,.7);transition:border-color .3s,box-shadow .3s}
+  .card:hover{border-color:rgba(52,211,153,.45);box-shadow:0 0 24px -6px rgba(16,185,129,.35)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.55rem 1rem;border-radius:.65rem;font-weight:600;font-size:.85rem;border:1px solid rgba(16,185,129,.5);color:#6ee7b7;background:rgba(16,185,129,.08);transition:.2s;cursor:pointer}
+  .btn:hover{background:rgba(16,185,129,.2);box-shadow:0 0 16px rgba(16,185,129,.35)}
+  .btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+  .btn-solid{background:linear-gradient(135deg,#10b981,#059669);color:#04130d;border-color:transparent}
+  .btn-solid:hover{background:linear-gradient(135deg,#34d399,#10b981)}
+  .btn-danger{border-color:rgba(248,113,113,.5);color:#fca5a5;background:rgba(248,113,113,.07)}
+  .btn-danger:hover{background:rgba(248,113,113,.2);box-shadow:0 0 16px rgba(248,113,113,.3)}
+  .inp{width:100%;background:#0b1113;border:1px solid #26343a;color:#d1fae5;border-radius:.6rem;padding:.55rem .75rem;font-size:.9rem;outline:none;transition:.2s}
+  .inp:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.18)}
+  .lbl{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:#6b8f86;margin-bottom:.25rem;display:block}
+  .tab{padding:.6rem 1rem;border-radius:.7rem;font-size:.85rem;font-weight:600;color:#7aa398;border:1px solid transparent;white-space:nowrap;cursor:pointer;transition:.2s}
+  .tab:hover{color:#6ee7b7}
+  .tab.active{color:#04130d;background:linear-gradient(135deg,#34d399,#10b981);box-shadow:0 0 18px rgba(16,185,129,.45)}
+  .orb{font-family:'Orbitron',sans-serif}
+  .glow{text-shadow:0 0 14px rgba(52,211,153,.7)}
+  .stat-num{font-family:'Orbitron',sans-serif;font-weight:700;font-size:1.9rem;color:#6ee7b7;text-shadow:0 0 16px rgba(52,211,153,.5)}
+  table.tbl{width:100%;font-size:.85rem;border-collapse:collapse}
+  table.tbl th{font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:#6b8f86;text-align:left;padding:.5rem .6rem;border-bottom:1px solid #26343a;position:sticky;top:0;background:#0f1517}
+  table.tbl td{padding:.5rem .6rem;border-bottom:1px solid rgba(38,52,58,.6)}
+  table.tbl tr:hover td{background:rgba(16,185,129,.05)}
+  .scroll{scrollbar-width:thin;scrollbar-color:#10b981 #0f1517}
+  .scroll::-webkit-scrollbar{width:6px;height:6px}.scroll::-webkit-scrollbar-thumb{background:#10b981;border-radius:6px}
+  /* Kumanda */
+  .remote{background:linear-gradient(180deg,#1c262a,#10181b);border:1px solid #2c3d44;border-radius:2rem;padding:1.2rem;width:100%;max-width:300px;box-shadow:0 20px 50px -15px #000,inset 0 1px 0 rgba(255,255,255,.06)}
+  .key{height:3.2rem;border-radius:.9rem;background:linear-gradient(180deg,#26343a,#1a2528);border:1px solid #33464e;color:#a7f3d0;font-family:'Orbitron';font-weight:700;font-size:1.1rem;cursor:pointer;transition:.12s;user-select:none}
+  .key:hover{border-color:#10b981;color:#fff}
+  .key:active,.key.press{transform:scale(.93);background:#10b981;color:#04130d;box-shadow:0 0 18px #10b981}
+  .lcd{background:#050a08;border:1px solid #0f3d2c;border-radius:.8rem;padding:.7rem .9rem;font-family:'Orbitron';color:#34d399;text-shadow:0 0 10px #10b981;min-height:4.2rem}
+  .ir-led{width:10px;height:10px;border-radius:50%;background:#3b0a0a;box-shadow:0 0 0 1px #5b1313}
+  .ir-led.on{background:#f87171;box-shadow:0 0 14px #ef4444;animation:irblink .35s}
+  @keyframes irblink{0%{opacity:0}50%{opacity:1}100%{opacity:.8}}
+  /* Pil kutusu animasyonu */
+  .bin{position:relative;height:300px;border-radius:1rem;background:linear-gradient(180deg,#0b1113,#0f1a17);border:1px solid #1d4d3b;overflow:hidden}
+  .bin .slot{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:150px;height:14px;border-radius:8px;background:#000;box-shadow:0 0 14px rgba(16,185,129,.5) inset,0 0 0 2px #1d4d3b}
+  .fallbat{position:absolute;left:50%;top:-70px;transform:translateX(-50%);opacity:0}
+  .fallbat.drop{animation:dropbat .95s cubic-bezier(.5,0,.8,.5) forwards}
+  @keyframes dropbat{0%{top:-70px;opacity:1;transform:translateX(-50%) rotate(-12deg)}35%{top:20px;opacity:1;transform:translateX(-50%) rotate(0)}100%{top:230px;opacity:0;transform:translateX(-50%) rotate(8deg)}}
+  .fill{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,rgba(16,185,129,.55),rgba(5,150,105,.8));transition:height 1s ease;box-shadow:0 -8px 30px rgba(16,185,129,.4)}
+  .fill::before{content:"";position:absolute;top:-8px;left:0;right:0;height:16px;background:radial-gradient(ellipse at center,rgba(110,231,183,.6),transparent 70%);animation:wave 2.4s ease-in-out infinite}
+  @keyframes wave{50%{transform:translateX(12px)}}
+  .floatplus{position:absolute;left:50%;top:45%;transform:translateX(-50%);font-family:'Orbitron';font-weight:900;font-size:2rem;color:#6ee7b7;text-shadow:0 0 20px #10b981;opacity:0;pointer-events:none}
+  .floatplus.go{animation:floatup 1.4s ease-out forwards}
+  @keyframes floatup{0%{opacity:0;top:55%}20%{opacity:1}100%{opacity:0;top:5%}}
+  .pulse-dot{animation:pdot 1.6s infinite}@keyframes pdot{50%{opacity:.35}}
+  .spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+  .fade-in{animation:fin .4s ease both}@keyframes fin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .crown{animation:crown 2.5s ease-in-out infinite}@keyframes crown{50%{transform:translateY(-4px) rotate(-3deg)}}
+  .bar-anim{transition:width .4s linear}
+  pre.code{background:#050a08;border:1px solid #1d4d3b;border-radius:.7rem;padding:.8rem;font-size:.72rem;color:#a7f3d0;overflow:auto;max-height:240px}
+  #toasts{position:fixed;right:1rem;bottom:1rem;z-index:50;display:flex;flex-direction:column;gap:.5rem}
+  .toast{background:#0f1517;border:1px solid #10b981;color:#a7f3d0;padding:.7rem 1rem;border-radius:.7rem;box-shadow:0 0 20px rgba(16,185,129,.3);font-size:.85rem;animation:fin .3s both}
+  .toast.err{border-color:#f87171;color:#fecaca}
+</style>
+</head>
+<body>
+<div id="app" class="max-w-7xl mx-auto px-3 sm:px-5 pb-16">
+
+  <!-- ÜST BAR -->
+  <header class="flex flex-wrap items-center justify-between gap-3 py-4">
+    <div class="flex items-center gap-3">
+      <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+        <rect x="14" y="10" width="30" height="46" rx="6" stroke="#34d399" stroke-width="3"/>
+        <rect x="23" y="4" width="12" height="6" rx="2" fill="#34d399"/>
+        <path d="M30 20c-8 2-11 9-9 17 8 0 14-4 15-13-3 2-6 3-9 3 2-3 4-5 3-7z" fill="#10b981"/>
+        <path d="M50 18l-6 11h6l-5 12" stroke="#6ee7b7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <div class="orb text-2xl font-black tracking-widest text-em-400 glow">PİLGO</div>
+        <div class="text-[10px] tracking-[.25em] text-emerald-200/50 uppercase">Akıllı Pil Toplama Sistemi</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 sm:gap-3 flex-wrap text-xs">
+      <div class="card !py-2 !px-3 flex items-center gap-2"><span class="orb text-em-400" id="clock">--:--:--</span></div>
+      <div id="netBadge" class="card !py-2 !px-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-em-500 pulse-dot" id="netDot"></span><span id="netTxt">Çevrimiçi</span></div>
+      <div class="card !py-2 !px-3 flex items-center gap-2" title="Buluta gönderilmeyi bekleyen kayıt (tampon)">
+        <span>Tampon:</span><span class="orb text-em-400" id="bufCount">0</span>
+        <span id="syncIcon" class="text-em-400">⟳</span>
+      </div>
+    </div>
+  </header>
+
+  <nav class="flex gap-2 overflow-x-auto scroll pb-3 mb-3" id="tabs">
+    <button class="tab active" data-tab="dashboard">◈ Panel</button>
+    <button class="tab" data-tab="sim">⌁ Cihaz Ekranı</button>
+    <button class="tab" data-tab="students">☰ Öğrenciler</button>
+    <button class="tab" data-tab="leader">★ Liderlik</button>
+    <button class="tab" data-tab="settings">⚙ Bulut &amp; Ayarlar</button>
+  </nav>
+
+  <!-- ============ PANEL ============ -->
+  <section id="tab-dashboard" class="space-y-4 fade-in">
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="card"><div class="lbl">Toplam Öğrenci</div><div class="stat-num" id="stStudents">0</div></div>
+      <div class="card"><div class="lbl">Toplanan Pil</div><div class="stat-num" id="stBatteries">0</div></div>
+      <div class="card"><div class="lbl">Dağıtılan EcoPuan</div><div class="stat-num" id="stPoints">0</div></div>
+      <div class="card"><div class="lbl">Bugün</div><div class="stat-num" id="stToday">0</div></div>
+      <div class="card col-span-2 lg:col-span-1"><div class="lbl">Bu Ay Aktif Öğrenci</div><div class="stat-num" id="stActive">0</div></div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card lg:col-span-2">
+        <div class="flex justify-between items-center mb-2"><h3 class="orb text-sm tracking-widest text-em-400">SON 14 GÜN · PİL TOPLAMA</h3><span class="text-[10px] text-emerald-200/40">canlı</span></div>
+        <div style="height:260px"><canvas id="chLine"></canvas></div>
+      </div>
+      <div class="card">
+        <h3 class="orb text-sm tracking-widest text-em-400 mb-2">SINIFLARA GÖRE PİL</h3>
+        <div style="height:260px"><canvas id="chDonut"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card lg:col-span-2">
+        <h3 class="orb text-sm tracking-widest text-em-400 mb-2">BU AY · EN İYİ 8 ÖĞRENCİ (EcoPuan)</h3>
+        <div style="height:260px"><canvas id="chBar"></canvas></div>
+      </div>
+      <div class="card">
+        <h3 class="orb text-sm tracking-widest text-em-400 mb-2">CANLI AKIŞ</h3>
+        <div id="feed" class="space-y-2 max-h-[260px] overflow-y-auto scroll text-sm"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CİHAZ EKRANI ============ -->
+  <section id="tab-sim" class="hidden fade-in">
+    <div class="grid md:grid-cols-2 gap-6 items-start">
+      <div class="card space-y-3">
+        <div class="flex items-center justify-between"><h3 class="orb text-sm tracking-widest text-em-400">CİHAZ CANLI EKRAN</h3><span id="devState" class="text-xs text-red-300">Cihaz bağlı değil</span></div>
+        <div class="lcd">
+          <div class="text-[10px] opacity-60" id="lcdTop">OKUL NO GİRİN</div>
+          <div class="text-2xl tracking-[.25em] min-h-[2rem]" id="lcdNo">________</div>
+        </div>
+        <div class="card !bg-ink-800" id="sessionBox">
+          <div class="text-xs text-emerald-200/50">Oturum</div>
+          <div id="sessName" class="orb text-lg text-em-400">Kimlik bekleniyor…</div>
+          <div class="text-xs text-emerald-200/60" id="sessSub">Öğrenci kumandadan okul numarasını girmeli.</div>
+          <div class="h-1.5 bg-ink-500 rounded mt-2 overflow-hidden"><div id="sessBar" class="h-full bg-em-500 bar-anim" style="width:0"></div></div>
+        </div>
+        <p class="text-[11px] text-emerald-200/50">Cihazı <b>Bulut &amp; Ayarlar</b> sekmesinden USB ile bağlayın. Pil sensörü tetiklenince öğrenciye +<span id="ptsLbl">5</span> EcoPuan yazılır.</p>
+      </div>
+      <div class="card">
+        <h3 class="orb text-sm tracking-widest text-em-400 mb-3">PİL KUTUSU</h3>
+        <div class="bin">
+          <div class="slot"></div>
+          <div class="fill" id="binFill" style="height:6%"></div>
+          <svg class="fallbat" id="fallBat" width="34" height="62" viewBox="0 0 34 62"><rect x="4" y="10" width="26" height="50" rx="5" fill="#0b1113" stroke="#34d399" stroke-width="2.5"/><rect x="11" y="2" width="12" height="8" rx="2" fill="#34d399"/><path d="M19 22l-7 13h6l-3 14" stroke="#6ee7b7" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+          <div class="floatplus" id="floatPlus">+5</div>
+          <div class="absolute bottom-3 left-0 right-0 text-center orb text-xs tracking-widest text-emerald-100/80" id="binCount">0 PİL</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ÖĞRENCİLER ============ -->
+  <section id="tab-students" class="hidden space-y-4 fade-in">
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card">
+        <h3 class="orb text-sm tracking-widest text-em-400 mb-3">TEKLİ ÖĞRENCİ EKLE</h3>
+        <form id="addForm" class="space-y-3">
+          <div><label class="lbl">Okul Numarası</label><input id="fNo" class="inp" inputmode="numeric" pattern="[0-9]*" required placeholder="örn. 1245"></div>
+          <div><label class="lbl">Ad Soyad</label><input id="fName" class="inp" required placeholder="Ad Soyad"></div>
+          <div><label class="lbl">Sınıf</label><input id="fCls" class="inp" placeholder="örn. 9-A"></div>
+          <button class="btn btn-solid w-full">＋ Öğrenciyi Ekle</button>
+        </form>
+        <div class="mt-3 flex gap-2 flex-wrap">
+          <button class="btn text-xs" id="btnExport">CSV indir</button>
+        </div>
+      </div>
+
+      <div class="card lg:col-span-2">
+        <h3 class="orb text-sm tracking-widest text-em-400 mb-3">TOPLU İÇE AKTAR (BULK IMPORT)</h3>
+        <div id="drop" class="border-2 border-dashed border-em-600/50 rounded-xl p-5 text-center cursor-pointer hover:bg-em-500/5 transition">
+          <div class="text-3xl mb-1">⇪</div>
+          <div class="text-sm">CSV / Excel (.xlsx) / Metin dosyası veya <b>liste fotoğrafı</b> sürükleyin ya da tıklayın</div>
+          <div class="text-[11px] text-emerald-200/50 mt-1">Fotoğraf → OCR ile metne dönüştürülür (Türkçe). Format: <code>No; Ad Soyad; Sınıf</code></div>
+          <input type="file" id="fileIn" class="hidden" accept=".csv,.txt,.tsv,.xlsx,.xls,image/*">
+        </div>
+        <div id="ocrProg" class="hidden mt-3"><div class="text-xs mb-1" id="ocrTxt">OCR çalışıyor…</div><div class="h-1.5 bg-ink-500 rounded overflow-hidden"><div id="ocrBar" class="h-full bg-em-500 bar-anim" style="width:0"></div></div></div>
+        <label class="lbl mt-3">Ham metin (yapıştırabilir veya OCR sonucunu düzeltebilirsiniz)</label>
+        <textarea id="bulkText" rows="5" class="inp font-mono text-xs" placeholder="1001; Ayşe Yılmaz; 9-A&#10;1002; Mehmet Demir; 9-B&#10;1003 Zeynep Kaya 10-C"></textarea>
+        <div class="flex gap-2 mt-2 flex-wrap">
+          <button class="btn" id="btnPreview">Önizle</button>
+          <button class="btn btn-solid" id="btnImport" disabled>İçe Aktar</button>
+          <span class="text-xs self-center text-emerald-200/60" id="prevInfo"></span>
+        </div>
+        <div id="prevWrap" class="hidden mt-3 max-h-48 overflow-auto scroll rounded-lg border border-ink-500"><table class="tbl"><thead><tr><th>No</th><th>Ad Soyad</th><th>Sınıf</th><th>Durum</th></tr></thead><tbody id="prevBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="flex flex-wrap gap-3 justify-between items-center mb-3">
+        <h3 class="orb text-sm tracking-widest text-em-400">KAYITLI ÖĞRENCİLER <span id="stuCount" class="text-emerald-200/50"></span></h3>
+        <input id="search" class="inp !w-full sm:!w-64" placeholder="Ara: no / ad / sınıf">
+      </div>
+      <div class="max-h-[420px] overflow-auto scroll rounded-lg border border-ink-500">
+        <table class="tbl"><thead><tr><th>No</th><th>Ad Soyad</th><th>Sınıf</th><th>Pil</th><th>EcoPuan</th><th></th></tr></thead><tbody id="stuBody"></tbody></table>
+      </div>
+      <div id="stuEmpty" class="text-center text-sm text-emerald-200/50 py-8 hidden">Henüz öğrenci yok. Soldan ekleyin veya toplu içe aktarın.</div>
+    </div>
+  </section>
+
+  <!-- ============ LİDERLİK ============ -->
+  <section id="tab-leader" class="hidden space-y-4 fade-in">
+    <div class="flex gap-2">
+      <button class="btn btn-solid" id="lbMonth">Bu Ay</button>
+      <button class="btn" id="lbAll">Tüm Zamanlar</button>
+    </div>
+    <div class="card relative overflow-hidden text-center py-6" id="champCard">
+      <div class="text-4xl crown">👑</div>
+      <div class="lbl mt-1">Ayın Çevrecisi · <span id="champMonth"></span></div>
+      <div class="orb text-2xl text-em-400 glow" id="champName">—</div>
+      <div class="text-sm text-emerald-200/60" id="champSub">Henüz veri yok</div>
+    </div>
+    <div class="grid sm:grid-cols-3 gap-3" id="podium"></div>
+    <div class="card">
+      <div class="max-h-[480px] overflow-auto scroll rounded-lg border border-ink-500">
+        <table class="tbl"><thead><tr><th>#</th><th>Öğrenci</th><th>Sınıf</th><th>Pil</th><th>EcoPuan</th></tr></thead><tbody id="lbBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ AYARLAR ============ -->
+  <section id="tab-settings" class="hidden space-y-4 fade-in">
+    <div class="grid lg:grid-cols-2 gap-4">
+      <div class="card space-y-3">
+        <h3 class="orb text-sm tracking-widest text-em-400">BULUT SENKRONİZASYONU</h3>
+        <div><label class="lbl">Sağlayıcı</label>
+          <select id="sProv" class="inp"><option value="none">Kapalı (yalnızca lokal)</option><option value="supabase">Supabase</option><option value="gsheets">Google Sheets (Apps Script)</option></select></div>
+        <div id="boxSupa" class="space-y-3 hidden">
+          <div><label class="lbl">Supabase Proje URL</label><input id="sSupaUrl" class="inp" placeholder="https://xxxx.supabase.co"></div>
+          <div><label class="lbl">Supabase anon key</label><input id="sSupaKey" class="inp" type="password" placeholder="eyJ..."></div>
+        </div>
+        <div id="boxGs" class="space-y-3 hidden">
+          <div><label class="lbl">Apps Script Web App URL</label><input id="sGsUrl" class="inp" placeholder="https://script.google.com/macros/s/.../exec"></div>
+        </div>
+        <div><label class="lbl">Pil başına EcoPuan</label><input id="sPts" class="inp" type="number" min="1" value="5"></div>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn btn-solid" id="btnSave">Kaydet</button>
+          <button class="btn" id="btnTest">Bağlantıyı Dene</button>
+          <button class="btn" id="btnSyncNow">Şimdi Senkronize Et</button>
+          <button class="btn" id="btnPull">Buluttan Çek (Supabase)</button>
+        </div>
+        <div class="text-xs text-emerald-200/60" id="syncLog">Son senkronizasyon: —</div>
+        <hr class="border-ink-500">
+        <button class="btn btn-danger" id="btnWipe">⚠ Tüm Lokal Verileri Sil</button>
+      </div>
+
+      <div class="card space-y-3">
+        <h3 class="orb text-sm tracking-widest text-em-400">HİBRİT ÇALIŞMA MANTIĞI</h3>
+        <ul class="text-sm space-y-2 text-emerald-100/80 list-disc pl-5">
+          <li>Her pil atımı önce <b>localStorage</b>'a yazılır ve “senkronize değil” olarak işaretlenir (tampon).</li>
+          <li>Tarayıcı <code>online</code> olduğunda ve her 20 sn'de bir tampon buluta gönderilir.</li>
+          <li>Kayıtlar benzersiz ID taşır; aynı kayıt iki kez gönderilse de bulutta çift satır oluşmaz (idempotent).</li>
+          <li>İnternet kopsa da puanlama sürer; bağlantı gelince bekleyen tüm kayıtlar sırayla gider.</li>
+        </ul>
+        <h4 class="lbl mt-2">Supabase SQL (bir kez çalıştırın)</h4>
+        <pre class="code" id="codeSql"></pre>
+        <button class="btn text-xs" data-copy="codeSql">Kopyala</button>
+        <h4 class="lbl mt-2">Google Apps Script (Sheet → Uzantılar → Apps Script)</h4>
+        <pre class="code" id="codeGs"></pre>
+        <button class="btn text-xs" data-copy="codeGs">Kopyala</button>
+      </div>
+    </div>
+    <div class="card space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="orb text-sm tracking-widest text-em-400">ESP32 (TWIN AIoT) CİHAZ BAĞLANTISI · USB</h3>
+        <span id="devBadge" class="text-xs px-2 py-1 rounded-full border border-red-400/50 text-red-300">Bağlı değil</span>
+      </div>
+      <p class="text-sm text-emerald-100/70">Kartı USB ile bilgisayara takın, <b>Cihazı Bağla</b>'ya basıp seri portu seçin. Gerçek IR kumanda tuşları ve pil sensörü paneldeki Cihaz Ekranı'nı çalıştırır; panel öğrenciyi eşleştirip puanı yazar. Kart yalnızca verici, bilgisayar alıcıdır. Chrome veya Edge gerekir.</p>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-solid" id="btnDev">🔌 Cihazı Bağla</button>
+      </div>
+      <pre class="code" id="devLog" style="max-height:160px">Cihaz günlüğü…</pre>
+    </div>
+  </section>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* ================== DEPOLAMA ================== */
+const MAX_STUDENTS = 5000;
+const LS = { students:'pilgo_students', events:'pilgo_events', settings:'pilgo_settings' };
+const load = (k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)); return v ?? d; }catch{ return d; } };
+const save = (k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){ toast('Depolama hatası: '+e.message,true); } };
+let students = load(LS.students, []);
+let events   = load(LS.events, []);
+let settings = Object.assign({provider:'none',supaUrl:'',supaKey:'',gsUrl:'',points:5}, load(LS.settings,{}));
+if(!settings.v){ settings.points=5; settings.v=2; save(LS.settings,settings); }
+const persist = ()=>{ save(LS.students,students); save(LS.events,events); };
+
+/* ================== YARDIMCILAR ================== */
+const $ = s=>document.querySelector(s);
+const $$ = s=>[...document.querySelectorAll(s)];
+const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = n=>(String(n).trim().replace(/^0+/,'')||'0');
+const TR = s=>String(s).toLocaleUpperCase('tr');
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function toast(msg,err){ const t=document.createElement('div'); t.className='toast'+(err?' err':''); t.textContent=msg; $('#toasts').appendChild(t); setTimeout(()=>t.remove(),3800); }
+function beep(){}
+function animateNum(el,to){ const from=+el.dataset.v||0; el.dataset.v=to; const t0=performance.now(), dur=700; (function step(t){ const p=Math.min(1,(t-t0)/dur); el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-p,3))).toLocaleString('tr'); if(p<1) requestAnimationFrame(step); })(t0); }
+const monthKey = ts=>{ const d=new Date(ts); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+const dayKey = ts=>{ const d=new Date(ts); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+const MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+
+/* ================== SEKMELER ================== */
+function showTab(n){
+  $$('#tabs .tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===n));
+  ['dashboard','sim','students','leader','settings'].forEach(t=>$('#tab-'+t).classList.toggle('hidden',t!==n));
+  currentTab=n; if(n==='dashboard') setTimeout(()=>Object.values(charts).forEach(c=>c.resize()),30);
+}
+let currentTab='dashboard';
+$('#tabs').addEventListener('click',e=>{ const b=e.target.closest('.tab'); if(b) showTab(b.dataset.tab); });
+
+/* ================== SAAT & AĞ ================== */
+setInterval(()=>{ $('#clock').textContent=new Date().toLocaleTimeString('tr-TR'); },1000);
+function renderNet(){
+  const on=navigator.onLine;
+  $('#netDot').className='w-2 h-2 rounded-full pulse-dot '+(on?'bg-em-500':'bg-red-500');
+  $('#netTxt').textContent=on?'Çevrimiçi':'Çevrimdışı (lokal mod)';
+}
+addEventListener('online',()=>{ renderNet(); toast('İnternet geldi – senkronizasyon başlıyor'); syncNow(); });
+addEventListener('offline',()=>{ renderNet(); toast('İnternet koptu – veriler lokal tamponda',true); });
+
+/* ================== ÇEKİRDEK: PİL EKLE ================== */
+function addBattery(no){
+  const s=students.find(x=>norm(x.no)===norm(no)); if(!s) return null;
+  const pts=+settings.points||5;
+  s.points+=pts; s.batteries+=1; s.dirty=true;
+  events.push({id:uid(),ts:Date.now(),no:s.no,name:s.name,cls:s.cls,points:pts,synced:false});
+  persist(); renderAll(); syncNow();
+  return s;
+}
+
+/* ================== IR KUMANDA SİMÜLASYONU ================== */
+let entered='', session=null, sessTimer=null, dropping=false;
+const SESSION_SEC=30;
+function lcd(top,no){ $('#lcdTop').textContent=top; $('#lcdNo').textContent=no; }
+function irFlash(){}
+function pressKey(k){
+  irFlash(); beep(700+Math.random()*200,.05);
+  if(/^\d$/.test(k)){ if(entered.length<8) entered+=k; }
+  else if(k==='C'){ entered=''; endSession(); }
+  else if(k==='OK'){ return confirmNo(); }
+  lcd(session?('MERHABA '+TR(session.name.split(' ')[0])):'OKUL NO GİRİN', entered||'________');
+}
+function confirmNo(){
+  if(!entered){ return; }
+  const s=students.find(x=>norm(x.no)===norm(entered));
+  if(!s){ beep(200,.3); lcd('KAYIT BULUNAMADI',entered); $('#sessName').textContent='Eşleşme yok'; $('#sessSub').textContent='Bu numara sistemde kayıtlı değil.'; entered=''; endSession(true); return; }
+  beep(1100,.12); startSession(s); entered='';
+  lcd('HOŞ GELDİN '+TR(s.name.split(' ')[0]),'ATIK PİLİ AT');
+}
+function startSession(s){
+  session=s; let left=SESSION_SEC;
+  $('#sessName').textContent=s.name+' ('+(s.cls||'-')+')';
+  $('#sessSub').textContent='Kimlik doğrulandı. Pili kutuya atın – '+SESSION_SEC+' sn süreniz var.';
+   clearInterval(sessTimer);
+  const tick=()=>{ $('#sessBar').style.width=(left/SESSION_SEC*100)+'%'; if(left--<=0) endSession(); };
+  tick(); sessTimer=setInterval(tick,1000);
+}
+function endSession(keepMsg){
+  session=null; clearInterval(sessTimer); $('#sessBar').style.width='0'; 
+  if(!keepMsg){ $('#sessName').textContent='Kimlik bekleniyor…'; $('#sessSub').textContent='Önce kumandadan okul numaranızı girin.'; }
+  if(!entered) lcd('OKUL NO GİRİN','________');
+}
+function doDrop(){
+  if(!session||dropping) return false; dropping=true; 
+  const fb=$('#fallBat'); fb.classList.remove('drop'); void fb.getBoundingClientRect(); fb.classList.add('drop'); beep(300,.25);
+  setTimeout(()=>{
+    const s=addBattery(session.no); dropping=false;
+    if(s){
+      $('#floatPlus').textContent='+'+(+settings.points||5); const fp=$('#floatPlus'); fp.classList.remove('go'); void fp.offsetWidth; fp.classList.add('go');
+      beep(1320,.15); setTimeout(()=>beep(1760,.2),140);       session=s; $('#sessSub').textContent='✔ +'+settings.points+' EcoPuan! Toplam: '+s.points+' puan, '+s.batteries+' pil.';
+      startSession(s); $('#sessSub').textContent='✔ +'+settings.points+' EcoPuan! Toplam: '+s.points+' puan, '+s.batteries+' pil.';
+      lcd('TOPLAM '+s.points+' PUAN','TEŞEKKÜRLER');
+      
+    }
+  },900);
+  return true;
+}
+
+
+/* ================== GRAFİKLER ================== */
+Chart.defaults.color='#7aa398'; Chart.defaults.font.family='Inter';
+Chart.defaults.borderColor='rgba(38,52,58,.7)';
+const EM=['#10b981','#34d399','#059669','#6ee7b7','#047857','#a7f3d0','#065f46','#14b8a6','#2dd4bf','#4b5563'];
+const charts={};
+function initCharts(){
+  const gl=$('#chLine').getContext('2d'); const grad=gl.createLinearGradient(0,0,0,260); grad.addColorStop(0,'rgba(16,185,129,.55)'); grad.addColorStop(1,'rgba(16,185,129,0)');
+  charts.line=new Chart(gl,{type:'line',data:{labels:[],datasets:[{label:'Pil',data:[],borderColor:'#34d399',backgroundColor:grad,fill:true,tension:.4,pointBackgroundColor:'#6ee7b7',pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:'easeOutQuart'},plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+  charts.donut=new Chart($('#chDonut'),{type:'doughnut',data:{labels:[],datasets:[{data:[],backgroundColor:EM,borderColor:'#0f1517',borderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'66%',animation:{animateRotate:true,duration:1000},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}}}});
+  charts.bar=new Chart($('#chBar'),{type:'bar',data:{labels:[],datasets:[{label:'EcoPuan',data:[],backgroundColor:'rgba(16,185,129,.7)',borderColor:'#34d399',borderWidth:1,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:900},plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+}
+function renderCharts(){
+  // son 14 gün
+  const labels=[],vals=[]; const map={};
+  events.forEach(e=>{ const k=dayKey(e.ts); map[k]=(map[k]||0)+1; });
+  for(let i=13;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); labels.push(d.getDate()+' '+MONTHS[d.getMonth()].slice(0,3)); vals.push(map[dayKey(d)]||0); }
+  charts.line.data.labels=labels; charts.line.data.datasets[0].data=vals; charts.line.update();
+  // sınıflar
+  const cm={}; students.forEach(s=>{ if(s.batteries>0){ const c=s.cls||'—'; cm[c]=(cm[c]||0)+s.batteries; } });
+  let arr=Object.entries(cm).sort((a,b)=>b[1]-a[1]); if(arr.length>8){ const rest=arr.slice(7).reduce((a,x)=>a+x[1],0); arr=arr.slice(0,7).concat([['Diğer',rest]]); }
+  charts.donut.data.labels=arr.map(a=>a[0]); charts.donut.data.datasets[0].data=arr.map(a=>a[1]); charts.donut.update();
+  // aylık top 8
+  const top=ranking('month').slice(0,8);
+  charts.bar.data.labels=top.map(r=>r.name.split(' ')[0]+' '+(r.name.split(' ').slice(1).map(x=>x[0]).join('')||'')+'.'); charts.bar.data.datasets[0].data=top.map(r=>r.points); charts.bar.update();
+}
+
+/* ================== SIRALAMA ================== */
+let lbMode='month';
+function ranking(mode){
+  const mk=monthKey(Date.now()); const agg={};
+  if(mode==='month') events.forEach(e=>{ if(monthKey(e.ts)===mk){ const k=norm(e.no); (agg[k]=agg[k]||{points:0,batteries:0}); agg[k].points+=e.points; agg[k].batteries++; } });
+  return students.map(s=>{ const a=mode==='month'?(agg[norm(s.no)]||{points:0,batteries:0}):{points:s.points,batteries:s.batteries}; return {no:s.no,name:s.name,cls:s.cls,points:a.points,batteries:a.batteries}; })
+    .filter(r=>r.points>0).sort((a,b)=>b.points-a.points||b.batteries-a.batteries||a.name.localeCompare(b.name,'tr'));
+}
+function renderLeader(){
+  const r=ranking(lbMode); const now=new Date();
+  $('#champMonth').textContent=MONTHS[now.getMonth()]+' '+now.getFullYear();
+  const mr=ranking('month'); const ch=mr[0];
+  $('#champName').textContent=ch?ch.name:'—'; $('#champSub').textContent=ch?`${ch.cls||'-'} · ${ch.batteries} pil · ${ch.points} EcoPuan`:'Bu ay henüz pil toplanmadı';
+  const medals=['🥇','🥈','🥉'];
+  $('#podium').innerHTML=r.slice(0,3).map((x,i)=>`<div class="card text-center fade-in" style="animation-delay:${i*120}ms"><div class="text-3xl">${medals[i]}</div><div class="orb text-em-400 mt-1">${esc(x.name)}</div><div class="text-xs text-emerald-200/60">${esc(x.cls||'-')}</div><div class="stat-num !text-2xl mt-1">${x.points}</div><div class="text-[11px] text-emerald-200/50">${x.batteries} pil</div></div>`).join('');
+  $('#lbBody').innerHTML=r.length?r.map((x,i)=>`<tr><td class="orb text-em-400">${i+1}</td><td>${esc(x.name)}</td><td>${esc(x.cls||'-')}</td><td>${x.batteries}</td><td class="text-em-400 font-semibold">${x.points}</td></tr>`).join(''):`<tr><td colspan="5" class="text-center py-8 text-emerald-200/50">Sıralama için veri yok.</td></tr>`;
+  $('#lbMonth').className='btn '+(lbMode==='month'?'btn-solid':''); $('#lbAll').className='btn '+(lbMode==='all'?'btn-solid':'');
+}
+$('#lbMonth').onclick=()=>{ lbMode='month'; renderLeader(); };
+$('#lbAll').onclick=()=>{ lbMode='all'; renderLeader(); };
+
+/* ================== ÖĞRENCİ YÖNETİMİ ================== */
+$('#addForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const no=$('#fNo').value.trim(), name=$('#fName').value.trim(), cls=TR($('#fCls').value.trim().replace(/\s+/g,''));
+  if(!/^\d{1,8}$/.test(no)) return toast('Okul numarası yalnızca rakam olmalı (en çok 8 hane)',true);
+  if(students.some(s=>norm(s.no)===norm(no))) return toast('Bu numara zaten kayıtlı',true);
+  if(students.length>=MAX_STUDENTS) return toast('Öğrenci sınırına ulaşıldı ('+MAX_STUDENTS+')',true);
+  students.push({no,name,cls,points:0,batteries:0,dirty:true}); persist(); renderAll(); syncNow();
+  e.target.reset(); $('#fNo').focus(); toast(name+' eklendi');
+});
+function renderStudents(){
+  const q=TR($('#search').value.trim());
+  const list=students.filter(s=>!q||TR(s.no+' '+s.name+' '+s.cls).includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+  $('#stuCount').textContent='('+students.length+' / '+MAX_STUDENTS+')';
+  $('#stuEmpty').classList.toggle('hidden',students.length>0);
+  $('#stuBody').innerHTML=list.map(s=>`<tr><td class="orb text-em-400">${esc(s.no)}</td><td>${esc(s.name)}</td><td>${esc(s.cls||'-')}</td><td>${s.batteries}</td><td class="text-em-400 font-semibold">${s.points}</td><td class="text-right"><button class="text-red-300 hover:text-red-200 text-xs" data-del="${esc(s.no)}">Sil</button></td></tr>`).join('');
+}
+$('#search').addEventListener('input',renderStudents);
+$('#stuBody').addEventListener('click',e=>{ const b=e.target.closest('[data-del]'); if(!b) return; const s=students.find(x=>x.no===b.dataset.del); if(s&&confirm(s.name+' silinsin mi? (Bulut kaydı silinmez)')){ students=students.filter(x=>x!==s); persist(); renderAll(); } });
+function download(name,text,type='text/csv'){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:type+';charset=utf-8'})); a.download=name; a.click(); URL.revokeObjectURL(a.href); }
+$('#btnExport').onclick=()=>{ if(!students.length) return toast('Dışa aktarılacak öğrenci yok',true); download('pilgo_ogrenciler.csv','no;ad_soyad;sinif;pil;ecopuan\n'+students.map(s=>[s.no,s.name,s.cls,s.batteries,s.points].join(';')).join('\n')); };
+
+/* ===== Toplu içe aktarma ===== */
+let parsed=[];
+const CLS_RE=/^\d{1,2}\s*[-\/.]?\s*[A-Za-zÇĞİÖŞÜçğıöşü]$/;
+function parseText(text){
+  const out=[];
+  text.split(/\r?\n/).forEach(line=>{
+    line=line.trim(); if(!line) return;
+    let parts=line.split(/[;,\t|]/).map(p=>p.trim()).filter(Boolean);
+    if(parts.length<2) parts=line.split(/\s+/);
+    const no=parts.find(p=>/^\d{1,8}$/.test(p)); if(!no) return;
+    const cls=parts.find(p=>p!==no&&CLS_RE.test(p));
+    const name=parts.filter(p=>p!==no&&p!==cls&&/[A-Za-zÇĞİÖŞÜçğıöşü]/.test(p)).join(' ').replace(/[^\p{L}\s.'-]/gu,'').trim();
+    if(name.length<2) return;
+    out.push({no,name:name.split(/\s+/).map(w=>w.charAt(0).toLocaleUpperCase('tr')+w.slice(1).toLocaleLowerCase('tr')).join(' '),cls:cls?TR(cls.replace(/[\s.\/]/g,'-').replace(/-+/g,'-')):''});
+  });
+  return out;
+}
+function previewBulk(){
+  parsed=parseText($('#bulkText').value); const seen=new Set(); let nw=0,up=0,dup=0;
+  const rows=parsed.map(p=>{ const k=norm(p.no); let st; if(seen.has(k)){st='dosyada tekrar';dup++;p.skip=true;} else { seen.add(k); if(students.some(s=>norm(s.no)===k)){st='güncellenecek';up++;} else {st='yeni';nw++;} } return `<tr><td>${esc(p.no)}</td><td>${esc(p.name)}</td><td>${esc(p.cls||'-')}</td><td class="${st==='yeni'?'text-em-400':st==='güncellenecek'?'text-amber-300':'text-red-300'}">${st}</td></tr>`; });
+  $('#prevBody').innerHTML=rows.join(''); $('#prevWrap').classList.toggle('hidden',!rows.length);
+  $('#prevInfo').textContent=parsed.length?`${nw} yeni · ${up} güncelleme · ${dup} tekrar`:'Geçerli satır bulunamadı';
+  $('#btnImport').disabled=!(nw+up);
+}
+$('#btnPreview').onclick=previewBulk;
+$('#bulkText').addEventListener('input',()=>{ $('#btnImport').disabled=true; });
+$('#btnImport').onclick=()=>{
+  const newCount=parsed.filter(p=>!p.skip&&!students.some(x=>norm(x.no)===norm(p.no))).length;
+  if(students.length+newCount>MAX_STUDENTS) return toast('Sınır aşılır: en fazla '+MAX_STUDENTS+' öğrenci',true);
+  let nw=0,up=0;
+  parsed.filter(p=>!p.skip).forEach(p=>{ const s=students.find(x=>norm(x.no)===norm(p.no)); if(s){ s.name=p.name; if(p.cls) s.cls=p.cls; s.dirty=true; up++; } else { students.push({no:p.no,name:p.name,cls:p.cls,points:0,batteries:0,dirty:true}); nw++; } });
+  persist(); renderAll(); syncNow(); toast(`${nw} yeni öğrenci eklendi, ${up} güncellendi`);
+  $('#bulkText').value=''; parsed=[]; $('#prevWrap').classList.add('hidden'); $('#prevInfo').textContent=''; $('#btnImport').disabled=true;
+};
+const drop=$('#drop'), fileIn=$('#fileIn');
+drop.onclick=()=>fileIn.click();
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('bg-em-500/10');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('bg-em-500/10');}));
+drop.addEventListener('drop',e=>{ if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+fileIn.onchange=()=>{ if(fileIn.files[0]) handleFile(fileIn.files[0]); fileIn.value=''; };
+async function handleFile(f){
+  try{
+    const ext=f.name.split('.').pop().toLowerCase();
+    if(f.type.startsWith('image/')){
+      if(typeof Tesseract==='undefined') return toast('OCR kütüphanesi yüklenemedi (internet gerekli)',true);
+      $('#ocrProg').classList.remove('hidden'); $('#ocrTxt').textContent='OCR başlatılıyor (ilk seferde dil verisi indirilir)…';
+      const {data}=await Tesseract.recognize(f,'tur+eng',{logger:m=>{ if(m.progress!=null){ $('#ocrBar').style.width=Math.round(m.progress*100)+'%'; $('#ocrTxt').textContent=m.status+' %'+Math.round(m.progress*100); } }});
+      $('#bulkText').value=data.text; $('#ocrProg').classList.add('hidden'); toast('Fotoğraftan metin okundu – lütfen kontrol edin');
+    } else if(['xlsx','xls'].includes(ext)){
+      if(typeof XLSX==='undefined') return toast('Excel kütüphanesi yüklenemedi',true);
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}); const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+      $('#bulkText').value=rows.map(r=>r.join(';')).join('\n');
+    } else { $('#bulkText').value=await f.text(); }
+    previewBulk();
+  }catch(err){ $('#ocrProg').classList.add('hidden'); toast('Dosya okunamadı: '+err.message,true); }
+}
+
+/* ================== BULUT SENKRONİZASYONU ================== */
+let syncing=false;
+const pendingCount=()=>events.filter(e=>!e.synced).length+students.filter(s=>s.dirty).length;
+function setSyncLog(t){ $('#syncLog').textContent=t; }
+async function supaFetch(path,opt={}){
+  const base=settings.supaUrl.replace(/\/+$/,'');
+  const r=await fetch(base+'/rest/v1/'+path,{...opt,headers:{apikey:settings.supaKey,Authorization:'Bearer '+settings.supaKey,'Content-Type':'application/json',...(opt.headers||{})}});
+  if(!r.ok) throw new Error('Supabase '+r.status+': '+(await r.text()).slice(0,120));
+  return r;
+}
+async function supaAll(table,key){
+  let all=[],off=0;
+  while(true){ const r=await (await supaFetch(table+'?select=*&order='+key+'&limit=1000&offset='+off)).json(); all=all.concat(r); if(r.length<1000) break; off+=1000; }
+  return all;
+}
+async function syncNow(manual){
+  if(syncing) return;
+  if(settings.provider==='none'){ if(manual) toast('Bulut sağlayıcı seçilmedi',true); return; }
+  if(!navigator.onLine){ if(manual) toast('İnternet yok – veriler tamponda bekliyor',true); return; }
+  const pe=events.filter(e=>!e.synced), ps=students.filter(s=>s.dirty);
+  if(!pe.length&&!ps.length){ if(manual) toast('Bekleyen kayıt yok'); return; }
+  syncing=true; $('#syncIcon').classList.add('spin');
+  try{
+    if(settings.provider==='supabase'){
+      if(!settings.supaUrl||!settings.supaKey) throw new Error('Supabase URL/key eksik');
+      for(let i=0;i<ps.length;i+=500) await supaFetch('pilgo_students?on_conflict=no',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(ps.slice(i,i+500).map(s=>({no:s.no,name:s.name,cls:s.cls,points:s.points,batteries:s.batteries})))});
+      for(let i=0;i<pe.length;i+=500) await supaFetch('pilgo_events?on_conflict=id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(pe.slice(i,i+500).map(e=>({id:e.id,ts:new Date(e.ts).toISOString(),no:e.no,name:e.name,cls:e.cls,points:e.points})))});
+    } else if(settings.provider==='gsheets'){
+      if(!settings.gsUrl) throw new Error('Apps Script URL eksik');
+      await fetch(settings.gsUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({students:ps,events:pe})});
+    }
+    const sentE=new Set(pe.map(e=>e.id)), sentS=new Set(ps.map(s=>s.no));
+    events.forEach(e=>{ if(sentE.has(e.id)) e.synced=true; });
+    students.forEach(s=>{ if(sentS.has(s.no)) s.dirty=false; });
+    persist(); setSyncLog('Son senkronizasyon: '+new Date().toLocaleTimeString('tr-TR')+' · '+pe.length+' olay, '+ps.length+' öğrenci gönderildi');
+    if(manual) toast('Senkronizasyon tamam');
+  }catch(err){ setSyncLog('Hata: '+err.message+' (veriler tamponda güvende, tekrar denenecek)'); if(manual) toast(err.message,true); }
+  finally{ syncing=false; $('#syncIcon').classList.remove('spin'); renderBuffer(); }
+}
+setInterval(()=>syncNow(),20000);
+function renderBuffer(){ $('#bufCount').textContent=pendingCount(); }
+
+/* Ayarlar */
+function renderSettings(){
+  $('#sProv').value=settings.provider; $('#sSupaUrl').value=settings.supaUrl; $('#sSupaKey').value=settings.supaKey; $('#sGsUrl').value=settings.gsUrl; $('#sPts').value=settings.points; $('#ptsLbl').textContent=settings.points;
+  $('#boxSupa').classList.toggle('hidden',settings.provider!=='supabase'); $('#boxGs').classList.toggle('hidden',settings.provider!=='gsheets');
+}
+$('#sProv').onchange=e=>{ $('#boxSupa').classList.toggle('hidden',e.target.value!=='supabase'); $('#boxGs').classList.toggle('hidden',e.target.value!=='gsheets'); };
+function readSettings(){ settings={v:2,provider:$('#sProv').value,supaUrl:$('#sSupaUrl').value.trim(),supaKey:$('#sSupaKey').value.trim(),gsUrl:$('#sGsUrl').value.trim(),points:Math.max(1,+$('#sPts').value||5)}; save(LS.settings,settings); renderSettings(); }
+$('#btnSave').onclick=()=>{ readSettings(); toast('Ayarlar kaydedildi'); syncNow(); };
+$('#btnTest').onclick=async()=>{ readSettings(); try{ if(settings.provider==='supabase'){ await supaFetch('pilgo_students?select=no&limit=1'); toast('Supabase bağlantısı başarılı ✔'); } else if(settings.provider==='gsheets'){ await fetch(settings.gsUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({students:[],events:[]})}); toast('İstek gönderildi (Apps Script yanıtı tarayıcıdan okunamaz; Sheet\'i kontrol edin)'); } else toast('Sağlayıcı seçin',true); }catch(e){ toast(e.message,true); } };
+$('#btnSyncNow').onclick=()=>{ readSettings(); syncNow(true); };
+$('#btnPull').onclick=async()=>{
+  readSettings(); if(settings.provider!=='supabase') return toast('Bu özellik Supabase içindir',true);
+  try{
+    const sr=await supaAll('pilgo_students','no'); let n=0;
+    sr.forEach(c=>{ const l=students.find(s=>norm(s.no)===norm(c.no)); if(!l){ students.push({no:c.no,name:c.name,cls:c.cls||'',points:c.points||0,batteries:c.batteries||0,dirty:false}); n++; } else if(!l.dirty&&(c.points>l.points)){ l.points=c.points; l.batteries=c.batteries; } });
+    const er=await supaAll('pilgo_events','id'); const have=new Set(events.map(e=>e.id));
+    er.forEach(c=>{ if(!have.has(c.id)) events.push({id:c.id,ts:new Date(c.ts).getTime(),no:c.no,name:c.name,cls:c.cls,points:c.points,synced:true}); });
+    persist(); renderAll(); toast(n+' öğrenci buluttan eklendi');
+  }catch(e){ toast(e.message,true); }
+};
+$('#btnWipe').onclick=()=>{ if(confirm('Tüm lokal öğrenci ve olay verileri silinecek. Emin misiniz?')&&confirm('Bu işlem geri alınamaz. Devam?')){ students=[]; events=[]; persist(); endSession(); renderAll(); toast('Lokal veriler silindi'); } };
+
+/* Kod blokları */
+$('#codeSql').textContent=`create table if not exists pilgo_students (
+  no text primary key,
+  name text not null,
+  cls text,
+  points int default 0,
+  batteries int default 0,
+  updated_at timestamptz default now()
+);
+create table if not exists pilgo_events (
+  id text primary key,
+  ts timestamptz not null,
+  no text, name text, cls text,
+  points int
+);
+alter table pilgo_students enable row level security;
+alter table pilgo_events   enable row level security;
+-- Okul içi basit kullanım için anon erişim (üretimde Auth ekleyin):
+create policy "anon all students" on pilgo_students for all using (true) with check (true);
+create policy "anon all events"   on pilgo_events   for all using (true) with check (true);`;
+$('#codeGs').textContent=`function getSheet_(name, header){
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if(!sh){ sh = ss.insertSheet(name); sh.appendRow(header); }
+  return sh;
+}
+function doPost(e){
+  var d = JSON.parse(e.postData.contents);
+  var st = getSheet_('Ogrenciler',['no','ad','sinif','puan','pil']);
+  var map = {}, vals = st.getDataRange().getValues();
+  for(var i=1;i<vals.length;i++) map[String(vals[i][0])] = i+1;
+  (d.students||[]).forEach(function(s){
+    var row=[s.no,s.name,s.cls,s.points,s.batteries];
+    if(map[s.no]) st.getRange(map[s.no],1,1,5).setValues([row]);
+    else { st.appendRow(row); map[s.no]=st.getLastRow(); }
+  });
+  var ev = getSheet_('Olaylar',['id','zaman','no','ad','sinif','puan']);
+  var ids = {}, evv = ev.getDataRange().getValues();
+  for(var j=1;j<evv.length;j++) ids[evv[j][0]]=1;
+  (d.events||[]).forEach(function(x){
+    if(!ids[x.id]) ev.appendRow([x.id,new Date(x.ts),x.no,x.name,x.cls,x.points]);
+  });
+  return ContentService.createTextOutput('ok');
+}
+// Dağıt → Yeni dağıtım → Web uygulaması → Erişim: "Herkes" → URL'yi panele yapıştırın`;
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-copy]'); if(b){ navigator.clipboard?.writeText($('#'+b.dataset.copy).textContent).then(()=>toast('Kopyalandı')); } });
+
+/* ================== RENDER ================== */
+function renderStats(){
+  const today=dayKey(Date.now()), mk=monthKey(Date.now());
+  animateNum($('#stStudents'),students.length);
+  animateNum($('#stBatteries'),students.reduce((a,s)=>a+s.batteries,0));
+  animateNum($('#stPoints'),students.reduce((a,s)=>a+s.points,0));
+  animateNum($('#stToday'),events.filter(e=>dayKey(e.ts)===today).length);
+  animateNum($('#stActive'),new Set(events.filter(e=>monthKey(e.ts)===mk).map(e=>norm(e.no))).size);
+  const total=students.reduce((a,s)=>a+s.batteries,0);
+  $('#binCount').textContent=total+' PİL';
+  $('#binFill').style.height=Math.min(88,6+total*1.2)+'%';
+}
+function renderFeed(){
+  const last=events.slice(-8).reverse();
+  $('#feed').innerHTML=last.length?last.map(e=>`<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-ink-800 border border-ink-500 fade-in"><div><div class="text-emerald-100">${esc(e.name)}</div><div class="text-[10px] text-emerald-200/40">${new Date(e.ts).toLocaleTimeString('tr-TR')} · ${esc(e.cls||'-')} ${e.synced?'☁':'⏳'}</div></div><div class="orb text-em-400">+${e.points}</div></div>`).join(''):'<div class="text-emerald-200/40 text-center py-8">Henüz pil atılmadı.</div>';
+}
+function renderAll(){ renderStats(); renderCharts(); renderFeed(); renderStudents(); renderLeader(); renderBuffer(); }
+
+/* ================== ESP32 CİHAZ (WEB SERIAL) ================== */
+let port=null, reader=null, writer=null, devBuf='';
+function devLog(t){ const el=$('#devLog'); el.textContent=(new Date().toLocaleTimeString('tr-TR')+' '+t+'\n'+el.textContent).slice(0,3000); }
+function devStatus(on){
+  const b=$('#devBadge'); b.textContent=on?'Bağlı ●':'Bağlı değil'; const ds=$('#devState'); if(ds){ ds.textContent=on?'Cihaz bağlı ●':'Cihaz bağlı değil'; ds.className='text-xs '+(on?'text-emerald-300':'text-red-300'); }
+  b.className='text-xs px-2 py-1 rounded-full border '+(on?'border-emerald-400/60 text-emerald-300':'border-red-400/50 text-red-300');
+  $('#btnDev').textContent=on?'Bağlantıyı Kes':'🔌 Cihazı Bağla';
+}
+async function deviceConnect(){
+  if(!('serial' in navigator)) return toast('Bu tarayıcı Web Serial desteklemiyor – Chrome/Edge kullanın',true);
+  try{
+    port=await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+    const enc=new TextEncoderStream(); enc.readable.pipeTo(port.writable).catch(()=>{}); writer=enc.writable.getWriter();
+    devStatus(true); devLog('Port açıldı'); toast('Cihaz bağlandı'); showTab('sim'); deviceReadLoop();
+  }catch(e){ toast('Cihaz bağlanamadı: '+e.message,true); port=writer=null; }
+}
+async function deviceReadLoop(){
+  const dec=new TextDecoderStream(); port.readable.pipeTo(dec.writable).catch(()=>{}); reader=dec.readable.getReader();
+  try{ while(true){ const {value,done}=await reader.read(); if(done) break; devBuf+=value; let i; while((i=devBuf.indexOf('\n'))>=0){ handleDev(devBuf.slice(0,i).trim()); devBuf=devBuf.slice(i+1); } } }catch(e){ devLog('Okuma hatası: '+e.message); }
+  try{ reader.releaseLock(); }catch{}
+  if(port){ devStatus(false); port=reader=writer=null; devLog('Bağlantı koptu'); }
+}
+async function deviceDisconnect(){
+  try{ await reader?.cancel(); }catch{} try{ await writer?.close(); }catch{} try{ await port?.close(); }catch{}
+  port=reader=writer=null; devStatus(false); devLog('Bağlantı kesildi');
+}
+function handleDev(line){
+  if(!line) return;
+  if(line[0]==='{'){
+    try{
+      const m=JSON.parse(line);
+      if(m.t==='key'){ pressKey(String(m.k)); return; }
+      if(m.t==='drop'){ devLog('Sensör: pil algılandı'); doDrop(); return; }
+      if(m.t==='raw'){ devLog('Tanımsız tuş kodu: '+m.cmd); return; }
+      if(m.t==='hello'){ devLog('Cihaz hazır: '+(m.fw||'')); return; }
+    }catch{}
+  }
+  devLog(line);
+}
+$('#btnDev').onclick=()=>port?deviceDisconnect():deviceConnect();
+if('serial' in navigator) navigator.serial.addEventListener('disconnect',()=>{ if(port){ devStatus(false); port=reader=writer=null; devLog('USB çıkarıldı'); } });
+
+/* ================== BAŞLAT ================== */
+initCharts(); renderSettings(); renderNet(); renderAll(); lcd('OKUL NO GİRİN','________');
+$('#clock').textContent=new Date().toLocaleTimeString('tr-TR');
+if(navigator.onLine) setTimeout(()=>syncNow(),1500);
+</script>
+</body>
+</html>
